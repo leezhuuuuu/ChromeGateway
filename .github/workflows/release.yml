@@ -1,0 +1,40 @@
+name: Release ChromeGateway Extension
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.0.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Package extension zip
+        run: |
+          cd extension
+          zip -r ../ChromeGateway-extension.zip . -x "*.DS_Store"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ inputs.tag || github.ref_name }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" ChromeGateway-extension.zip --clobber
+          else
+            gh release create "$TAG" ChromeGateway-extension.zip \
+              --title "ChromeGateway $TAG" \
+              --generate-notes
+          fi
