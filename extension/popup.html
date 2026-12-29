@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,63 +7,258 @@
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
-    <header class="header">
-      <div class="brand">
-        <img src="icons/icon48.png" alt="ChromeGateway" class="logo" />
-        <div>
-          <h1>ChromeGateway</h1>
-          <div class="status-line">
-            <span id="statusDot" class="dot dot-warn"></span>
-            <span id="statusText">检测连接中...</span>
+    <div class="app-shell">
+      <!-- Top Header -->
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <img src="icons/icon48.png" alt="" />
+          </div>
+          <div class="brand-meta">
+            <div class="brand-row">
+              <h1>ChromeGateway</h1>
+              <span id="versionPill" class="version-pill">v1.1.0</span>
+            </div>
+            <div class="status-row">
+              <span id="statusDot" class="pulse-dot is-warn"></span>
+              <span id="statusText" class="status-label">正在检测桥接...</span>
+            </div>
           </div>
         </div>
+
+        <div class="topbar-actions">
+          <button id="btnTheme" class="icon-btn" title="切换明暗主题" aria-label="切换明暗主题">
+            <svg class="icon icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            <svg class="icon icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          </button>
+          <button id="btnSidePanel" class="icon-btn" title="停靠到浏览器侧边栏（录制与调试更方便）" aria-label="停靠侧边栏">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></svg>
+          </button>
+          <label class="switch" title="全局总开关（关闭时所有 API 返回 503）">
+            <input type="checkbox" id="enabledToggle" checked />
+            <span class="switch-track"></span>
+          </label>
+        </div>
+      </header>
+
+      <!-- Fluid Segmented Tab Navigation -->
+      <nav class="tab-rail" role="tablist" aria-label="视图切换">
+        <div id="tabIndicator" class="tab-indicator"></div>
+        <button class="tab-btn is-active" data-tab="overview" data-idx="0" role="tab" aria-selected="true">
+          <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+          <span>概览</span>
+        </button>
+        <button class="tab-btn" data-tab="capture" data-idx="1" role="tab" aria-selected="false">
+          <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></svg>
+          <span>抓包</span>
+          <span id="tabCaptureBadge" class="tab-count hidden">0</span>
+        </button>
+        <button class="tab-btn" data-tab="skills" data-idx="2" role="tab" aria-selected="false">
+          <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 13H8"/><path d="M16 17H8"/></svg>
+          <span>笔记</span>
+          <span id="tabSkillsBadge" class="tab-count hidden">0</span>
+        </button>
+        <button class="tab-btn" data-tab="logs" data-idx="3" role="tab" aria-selected="false">
+          <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>
+          <span>日志</span>
+          <span id="tabLogsBadge" class="tab-count hidden">0</span>
+        </button>
+      </nav>
+
+      <!-- Main Scrollable Viewport -->
+      <main class="viewport">
+        <!-- ==================== TAB 0: OVERVIEW ==================== -->
+        <section id="pane-overview" class="pane is-active">
+          <!-- Hero Gateway Endpoint Card (animated conic beam when live) -->
+          <div id="gatewayCard" class="beam-card">
+            <div class="beam-card-inner">
+              <div class="card-head">
+                <span class="micro-label">LIVE ENDPOINT</span>
+                <span id="bridgeBadge" class="status-pill is-warn">检测中</span>
+              </div>
+
+              <div class="endpoint-box">
+                <span class="method-tag m-get">GET</span>
+                <code id="skillUrl" class="endpoint-code">http://127.0.0.1:18765/skill</code>
+                <div class="endpoint-tools">
+                  <button id="btnCopyUrl" class="icon-btn-sm" title="复制 /skill 地址" aria-label="复制地址">
+                    <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                  </button>
+                  <button id="btnPreviewSkill" class="icon-btn-sm" title="实时预览 /skill 全文" aria-label="预览文档">
+                    <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                  </button>
+                  <button id="btnReconnect" class="icon-btn-sm" title="重连 Native Bridge" aria-label="重连">
+                    <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+                  </button>
+                </div>
+              </div>
+
+              <div id="errorCallout" class="callout callout-warn hidden">
+                <div class="callout-text" id="errorCalloutText"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Active Webpage Context Card -->
+          <div id="activeSiteCard" class="beam-card">
+            <div class="beam-card-inner">
+              <div class="card-head">
+                <span class="micro-label">当前标签页</span>
+                <span id="activeSiteBadge" class="chip-muted">未检测到网页</span>
+              </div>
+
+              <div class="site-identity">
+                <div id="activeSiteDomain" class="site-domain">—</div>
+                <div id="activeSiteTitle" class="site-title">打开任意 http/https 网页以查看鉴权状态与录制接口</div>
+              </div>
+
+              <div id="activeSitePills" class="pill-row hidden">
+                <span class="data-pill"><b id="pillCookies">0</b> Cookie</span>
+                <span class="data-pill"><b id="pillHttpOnly">0</b> HttpOnly</span>
+                <span class="data-pill"><b id="pillHeaders">0</b> 认证头</span>
+                <span class="data-pill"><b id="pillXhr">0</b> XHR</span>
+              </div>
+
+              <div class="btn-row">
+                <button id="btnRecord" class="btn btn-primary btn-grow">
+                  <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>
+                  <span id="btnRecordLabel">录制此页接口</span>
+                </button>
+                <button id="btnInspectAuth" class="btn btn-outline">
+                  <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m21 2-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+                  <span>鉴权透视</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Agent Onboarding Card -->
+          <div class="card">
+            <div class="card-head">
+              <span class="micro-label">AGENT 接入</span>
+              <button id="btnCopyId" class="inline-code-btn" title="点击复制固定插件 ID">
+                <span id="extIdShort">aokd...ohjk</span>
+                <svg class="icon-2xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+              </button>
+            </div>
+            <div class="btn-row">
+              <button id="btnCopyPrompt" class="btn btn-secondary btn-grow">
+                <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.28 1.28L21 12l-5.8 1.9a2 2 0 0 0-1.28 1.28L12 21l-1.9-5.8a2 2 0 0 0-1.28-1.28L3 12l5.8-1.9a2 2 0 0 0 1.28-1.28L12 3Z"/></svg>
+                <span>复制首次接入提示词</span>
+              </button>
+              <button id="btnOpenSkillPreview2" class="btn btn-outline">
+                <span>预览 /skill</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Live 4-Metric Telemetry Strip -->
+          <div class="metrics-grid">
+            <div class="metric-tile" data-jump="overview">
+              <div id="statTabs" class="metric-val">0</div>
+              <div class="metric-lbl">打开标签</div>
+            </div>
+            <button class="metric-tile" data-jump="capture">
+              <div id="statSniffed" class="metric-val">0</div>
+              <div class="metric-lbl">嗅探站点</div>
+            </button>
+            <button class="metric-tile" data-jump="skills">
+              <div id="statSkills" class="metric-val">0</div>
+              <div class="metric-lbl">站点笔记</div>
+            </button>
+            <button class="metric-tile" data-jump="logs">
+              <div id="statCalls" class="metric-val">0</div>
+              <div class="metric-lbl">近期调用</div>
+            </button>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 1: CAPTURE ==================== -->
+        <section id="pane-capture" class="pane">
+          <div class="toolbar">
+            <select id="captureDomainSelect" class="select-input" aria-label="筛选域名">
+              <option value="">全部已嗅探站点</option>
+            </select>
+            <button id="btnExportCapture" class="btn btn-primary btn-sm" title="把当前选中域名的捕获接口直接存为站点笔记">
+              <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+              <span>存为笔记</span>
+            </button>
+          </div>
+
+          <div class="search-wrap">
+            <svg class="icon-xs search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input id="captureSearch" class="text-input has-icon" type="text" placeholder="按路径、方法或域名过滤 XHR/Fetch 接口..." />
+          </div>
+
+          <div id="captureList" class="stack-list"></div>
+        </section>
+
+        <!-- ==================== TAB 2: SKILLS ==================== -->
+        <section id="pane-skills" class="pane">
+          <div class="card">
+            <div class="card-head">
+              <span class="micro-label">全局附加提示词（实时注入 /skill）</span>
+              <span id="promptDirtyDot" class="dirty-tag hidden">未保存</span>
+            </div>
+            <textarea
+              id="customPromptInput"
+              class="textarea-input"
+              rows="3"
+              placeholder="例如：优先用中文汇报；公司内网域名默认带上指定 Header 约定..."
+            ></textarea>
+            <div class="card-foot">
+              <button id="btnPreviewSkillInTab" class="btn btn-ghost btn-sm">实时预览 /skill</button>
+              <button id="btnSavePrompt" class="btn btn-primary btn-sm">保存规则</button>
+            </div>
+          </div>
+
+          <div class="section-bar">
+            <span class="micro-label">站点接口笔记（浏览器内存储）</span>
+            <button id="btnNewSkill" class="btn btn-outline btn-sm">
+              <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+              <span>新建笔记</span>
+            </button>
+          </div>
+
+          <div id="siteSkillsList" class="stack-list"></div>
+        </section>
+
+        <!-- ==================== TAB 3: LOGS ==================== -->
+        <section id="pane-logs" class="pane">
+          <div class="toolbar">
+            <div class="filter-group" id="logFilters">
+              <button class="filter-pill is-active" data-filter="all">全部</button>
+              <button class="filter-pill" data-filter="ok">成功 2xx</button>
+              <button class="filter-pill" data-filter="err">异常</button>
+            </div>
+            <button id="btnClearLogs" class="btn btn-ghost btn-sm">清空日志</button>
+          </div>
+
+          <div id="logsList" class="stack-list"></div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Reusable v0 / shadcn Slide-Over Sheet -->
+    <div id="sheetBackdrop" class="sheet-backdrop hidden" aria-hidden="true">
+      <div class="sheet" role="dialog" aria-modal="true">
+        <div class="sheet-head">
+          <div>
+            <h2 id="sheetTitle" class="sheet-title">详情</h2>
+            <div id="sheetSubtitle" class="sheet-subtitle"></div>
+          </div>
+          <button id="btnCloseSheet" class="icon-btn-sm" aria-label="关闭">
+            <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+        <div id="sheetBody" class="sheet-body"></div>
+        <div id="sheetFoot" class="sheet-foot"></div>
       </div>
-      <label class="switch" title="全局总开关（关闭后所有 API 返回 503）">
-        <input type="checkbox" id="enabledToggle" checked />
-        <span class="slider"></span>
-      </label>
-    </header>
+    </div>
 
-    <section class="endpoint-bar">
-      <code id="skillUrl">http://127.0.0.1:18765/skill</code>
-      <button id="btnReconnect" class="btn-mini">重连</button>
-    </section>
+    <!-- Minimal Floating Toast -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-    <div id="errorBanner" class="error-banner hidden"></div>
-
-    <section class="actions">
-      <button id="btnCopyPrompt" class="btn btn-primary">复制接入提示词</button>
-      <button id="btnCopyUrl" class="btn">复制 /skill 地址</button>
-      <button id="btnRecord" class="btn">录制当前页接口</button>
-      <button id="btnCopyId" class="btn">复制插件 ID</button>
-    </section>
-
-    <details class="panel">
-      <summary>自定义附加提示词（实时注入 /skill）</summary>
-      <textarea
-        id="customPromptInput"
-        rows="3"
-        placeholder="可选：写几条长期补充规则，例如特定内网域名的约定，保存后 Agent 下次 GET /skill 立即生效"
-      ></textarea>
-      <div class="panel-actions">
-        <button id="btnSavePrompt" class="btn btn-small">保存规则</button>
-      </div>
-    </details>
-
-    <details class="panel">
-      <summary>已存站点笔记 (<span id="skillCount">0</span>)</summary>
-      <div id="siteSkillsList" class="skill-list"></div>
-    </details>
-
-    <section class="logs-section">
-      <div class="logs-header">
-        <span>最近 Agent 调用</span>
-        <button id="btnClearLogs" class="btn-link">清空</button>
-      </div>
-      <div id="logsList" class="logs-list"></div>
-    </section>
-
-    <div id="toast" class="toast hidden"></div>
     <script type="module" src="popup.js"></script>
   </body>
 </html>

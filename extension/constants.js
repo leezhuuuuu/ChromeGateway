@@ -4,7 +4,7 @@ export const DEFAULT_PORT = 18765;
 export const REPO_URL = "https://github.com/leezhuuuuu/ChromeGateway";
 export const RELEASE_API_URL =
   "https://api.github.com/repos/leezhuuuuu/ChromeGateway/releases/latest";
-export const EXTENSION_VERSION = "1.0.1";
+export const EXTENSION_VERSION = "1.1.0";
 
 export const MAX_RESPONSE_BYTES = 10 * 1024 * 1024; // 10 MB
 export const MAX_SNIFF_DOMAINS = 150;

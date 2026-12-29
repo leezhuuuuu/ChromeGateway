@@ -539,18 +539,84 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 });
 
 // ============================================================================
-// Popup & Recorder Internal Message Bridge
+// Popup / Side Panel Helpers & Internal Message Bridge
 // ============================================================================
+async function getActiveTabSummary() {
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    if (!tab?.id || !tab.url || !/^https?:\/\//i.test(tab.url)) {
+      return null;
+    }
+    const parsed = new URL(tab.url);
+    const domain = parsed.hostname;
+    const cookieQuery = { url: tab.url };
+    if (tab.cookieStoreId) cookieQuery.storeId = tab.cookieStoreId;
+    let cookies = [];
+    try {
+      cookies = await chrome.cookies.getAll(cookieQuery);
+    } catch {
+      cookies = [];
+    }
+    const captured = capturedHeadersMap.get(domain) || {};
+    let recentCount = 0;
+    for (const [host, list] of recentRequestsMap.entries()) {
+      if (host === domain || host.endsWith(`.${domain}`)) {
+        recentCount += list.length;
+      }
+    }
+    return {
+      tabId: tab.id,
+      windowId: tab.windowId,
+      domain,
+      url: tab.url,
+      title: tab.title || domain,
+      cookieCount: cookies.length,
+      httpOnlyCount: cookies.filter((c) => c.httpOnly).length,
+      capturedHeaderKeys: Object.keys(captured),
+      recentRequestsCount: recentCount,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function formatSniffedRequestsMarkdown(domain, requests) {
+  const lines = [
+    `# ${domain} 接口笔记（被动抓包导出）`,
+    "",
+    `> 导出时间：${new Date().toISOString()}，共整理 ${requests.length} 条去重接口（建议优先通过 \`POST /api/fetch\` 调用）。`,
+    "",
+  ];
+  let idx = 1;
+  for (const r of requests) {
+    lines.push(`## ${idx}. \`${r.method}\` \`${r.url}\``);
+    if (r.authHeaderKeys?.length) {
+      lines.push(`- **Auth Headers**: ${r.authHeaderKeys.map((k) => `\`${k}\``).join(", ")}`);
+    }
+    if (r.bodyPreview) {
+      lines.push("- **Request Body Sample**:");
+      lines.push("```");
+      lines.push(r.bodyPreview);
+      lines.push("```");
+    }
+    lines.push("");
+    idx++;
+  }
+  return lines.join("\n");
+}
+
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   (async () => {
     await ensureSettingsLoaded();
     switch (msg?.type) {
       case "cg:get_state": {
+        const [tabs, activeTab] = await Promise.all([listOpenTabs(), getActiveTabSummary()]);
         sendResponse({
           connected: connectionState.connected,
           lastError: connectionState.lastError,
           connectedAt: connectionState.connectedAt,
           enabled,
+          version: EXTENSION_VERSION,
           port: DEFAULT_PORT,
           extensionId: chrome.runtime.id || EXTENSION_ID,
           hostName: HOST_NAME,
@@ -558,6 +624,13 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
           siteSkills,
           auditLogs,
           recording: getRecordingStatus(),
+          activeTab,
+          stats: {
+            openTabsCount: tabs.length,
+            sniffedDomainsCount: recentRequestsMap.size,
+            siteSkillsCount: Object.keys(siteSkills).length,
+            totalCalls: auditLogs.length,
+          },
         });
         break;
       }
@@ -570,7 +643,6 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       }
       case "cg:reconnect": {
         reconnectNativeHost();
-        // Give chrome a brief moment to surface immediate connect errors
         setTimeout(() => {
           sendResponse({
             connected: connectionState.connected,
@@ -583,10 +655,109 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         sendResponse({ prompt: buildBootstrapPrompt(DEFAULT_PORT) });
         break;
       }
+      case "cg:get_live_skill_preview": {
+        const tabs = await listOpenTabs();
+        const markdown = buildLiveSkillMarkdown({
+          port: DEFAULT_PORT,
+          tabs,
+          siteSkills,
+          customPrompt,
+        });
+        sendResponse({ ok: true, markdown });
+        break;
+      }
+      case "cg:get_captured_requests": {
+        const domainFilter = (msg.domain || "").trim().toLowerCase();
+        const domains = [];
+        for (const [host, list] of recentRequestsMap.entries()) {
+          domains.push({ domain: host, count: list.length });
+        }
+        domains.sort((a, b) => b.count - a.count);
+
+        const matched = [];
+        for (const [host, list] of recentRequestsMap.entries()) {
+          if (!domainFilter || host === domainFilter || host.endsWith(`.${domainFilter}`)) {
+            for (const item of list) {
+              matched.push({ ...item, domain: host });
+            }
+          }
+        }
+        matched.sort((a, b) => (a.ts < b.ts ? 1 : -1));
+        sendResponse({ ok: true, domains, requests: matched.slice(0, 80) });
+        break;
+      }
+      case "cg:export_captured_to_skill": {
+        const domain = String(msg.domain || "").trim().toLowerCase();
+        if (!domain) {
+          sendResponse({ ok: false, error: "请选择一个目标域名" });
+          break;
+        }
+        const raw = [];
+        for (const [host, list] of recentRequestsMap.entries()) {
+          if (host === domain || host.endsWith(`.${domain}`)) {
+            raw.push(...list);
+          }
+        }
+        if (raw.length === 0) {
+          sendResponse({ ok: false, error: `${domain} 暂无被动捕获记录` });
+          break;
+        }
+        const dedup = new Map();
+        for (const r of raw) {
+          const key = `${r.method} ${r.url.split("?")[0]}`;
+          if (!dedup.has(key)) dedup.set(key, r);
+        }
+        const markdown = formatSniffedRequestsMarkdown(domain, Array.from(dedup.values()));
+        siteSkills[domain] = markdown;
+        await chrome.storage.local.set({ [STORAGE_KEYS.SITE_SKILLS]: siteSkills });
+        sendResponse({ ok: true, domain, count: dedup.size, siteSkills });
+        break;
+      }
+      case "cg:get_tab_auth_summary": {
+        const targetUrl = msg.url;
+        if (!targetUrl) {
+          sendResponse({ ok: false, error: "当前标签页无可检查的网址" });
+          break;
+        }
+        const auth = await getSiteAuth(targetUrl, { openTab: false, includeStorage: true }, capturedHeadersMap);
+        sendResponse({
+          ok: true,
+          domain: auth.domain,
+          url: auth.url,
+          cookieCount: auth.cookieCount,
+          cookieHeader: auth.cookieHeader,
+          cookies: auth.cookies.map((c) => ({
+            name: c.name,
+            domain: c.domain,
+            httpOnly: c.httpOnly,
+            secure: c.secure,
+            sameSite: c.sameSite,
+          })),
+          capturedHeaderKeys: Object.keys(auth.capturedHeaders || {}),
+          localStorageKeys: auth.localStorage ? Object.keys(auth.localStorage) : [],
+          sessionStorageKeys: auth.sessionStorage ? Object.keys(auth.sessionStorage) : [],
+        });
+        break;
+      }
       case "cg:save_custom_prompt": {
         customPrompt = String(msg.customPrompt || "");
         await chrome.storage.local.set({ [STORAGE_KEYS.CUSTOM_PROMPT]: customPrompt });
         sendResponse({ ok: true });
+        break;
+      }
+      case "cg:save_site_skill": {
+        const name = String(msg.name || "").trim();
+        const content = String(msg.content || "");
+        if (!name || !content.trim()) {
+          sendResponse({ ok: false, error: "站点名称和内容均不能为空" });
+          break;
+        }
+        if (msg.previousName && msg.previousName !== name && msg.previousName in siteSkills) {
+          delete siteSkills[msg.previousName];
+        }
+        siteSkills[name] = content;
+        await chrome.storage.local.set({ [STORAGE_KEYS.SITE_SKILLS]: siteSkills });
+        sendResponse({ ok: true, siteSkills });
         break;
       }
       case "cg:delete_site_skill": {
@@ -633,15 +804,22 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
 // ============================================================================
 // Lifecycle Hooks
 // ============================================================================
+function initSidePanel() {
+  chrome.sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: false }).catch(() => {});
+}
+
 chrome.runtime.onInstalled.addListener(async () => {
+  initSidePanel();
   await loadSettings();
   connectNativeHost();
 });
 
 chrome.runtime.onStartup.addListener(async () => {
+  initSidePanel();
   await loadSettings();
   connectNativeHost();
 });
 
 // Immediate boot when Service Worker wakes up
+initSidePanel();
 ensureSettingsLoaded().then(() => connectNativeHost());
