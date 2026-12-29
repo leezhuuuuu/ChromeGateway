@@ -1,4 +1,4 @@
-import { FORBIDDEN_FETCH_HEADERS, MAX_RESPONSE_BYTES } from "./constants.js";
+import { AUTO_INJECT_HEADER_ALLOWLIST, FORBIDDEN_FETCH_HEADERS, MAX_RESPONSE_BYTES } from "./constants.js";
 import { getCapturedHeadersForHost } from "./auth.js";
 
 let nextDnrRuleId = 20000;
@@ -128,7 +128,8 @@ function mergeRequestHeaders(explicitHeaders = {}, capturedHeaders = {}, autoInj
       if (
         lowerKeys.has(lower) ||
         FORBIDDEN_FETCH_HEADERS.has(lower) ||
-        lower.startsWith("sec-")
+        lower.startsWith("sec-") ||
+        !AUTO_INJECT_HEADER_ALLOWLIST.has(lower)
       ) {
         continue;
       }
