@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ChromeGateway</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="header">
+      <div class="brand">
+        <img src="icons/icon48.png" alt="ChromeGateway" class="logo" />
+        <div>
+          <h1>ChromeGateway</h1>
+          <div class="status-line">
+            <span id="statusDot" class="dot dot-warn"></span>
+            <span id="statusText">检测连接中...</span>
+          </div>
+        </div>
+      </div>
+      <label class="switch" title="全局总开关（关闭后所有 API 返回 503）">
+        <input type="checkbox" id="enabledToggle" checked />
+        <span class="slider"></span>
+      </label>
+    </header>
+
+    <section class="endpoint-bar">
+      <code id="skillUrl">http://127.0.0.1:18765/skill</code>
+      <button id="btnReconnect" class="btn-mini">重连</button>
+    </section>
+
+    <div id="errorBanner" class="error-banner hidden"></div>
+
+    <section class="actions">
+      <button id="btnCopyPrompt" class="btn btn-primary">复制接入提示词</button>
+      <button id="btnCopyUrl" class="btn">复制 /skill 地址</button>
+      <button id="btnRecord" class="btn">录制当前页接口</button>
+      <button id="btnCopyId" class="btn">复制插件 ID</button>
+    </section>
+
+    <details class="panel">
+      <summary>自定义附加提示词（实时注入 /skill）</summary>
+      <textarea
+        id="customPromptInput"
+        rows="3"
+        placeholder="可选：写几条长期补充规则，例如特定内网域名的约定，保存后 Agent 下次 GET /skill 立即生效"
+      ></textarea>
+      <div class="panel-actions">
+        <button id="btnSavePrompt" class="btn btn-small">保存规则</button>
+      </div>
+    </details>
+
+    <details class="panel">
+      <summary>已存站点笔记 (<span id="skillCount">0</span>)</summary>
+      <div id="siteSkillsList" class="skill-list"></div>
+    </details>
+
+    <section class="logs-section">
+      <div class="logs-header">
+        <span>最近 Agent 调用</span>
+        <button id="btnClearLogs" class="btn-link">清空</button>
+      </div>
+      <div id="logsList" class="logs-list"></div>
+    </section>
+
+    <div id="toast" class="toast hidden"></div>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

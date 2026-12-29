@@ -1,0 +1,38 @@
+{
+  "manifest_version": 3,
+  "name": "ChromeGateway",
+  "version": "1.0.0",
+  "description": "Local HTTP API & dynamic Skill gateway for AI Agents (Mode A auth extraction + Mode B in-browser proxy).",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlBTEEy8RMop5x7d9rxGxOYl5zsqxi6bMLxy8T2U8Z8kLKHb1EDMsII5C+I/OE6g5OR2qnaVqfrS0mnnYmjnuyTeQhQP2Xs6Z7V3ClJkwqM+Ip8tjwYUSgM58kNVWku9Rfc4CFrzNpuIP75oAYxrrPoqPVgB6OwDfhIAQLLh+pjsMpfyHUV79FQiYbSu9W0jxIGsPsiDJZU5PDZtLrqpiKns2ClSoHoX+up93uhwYBaYQE1FBV3gSuYSjtctMx6PT0s0FRuHT/L7nYLKpOQDVYoBMks/o4X54/tkQjpzcs2oENxXak4YdpONGvp/zRuu/l5yqJZfVerXQkbU/Rx3H7QIDAQAB",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "ChromeGateway",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": [
+    "cookies",
+    "webRequest",
+    "scripting",
+    "tabs",
+    "declarativeNetRequest",
+    "alarms",
+    "storage",
+    "nativeMessaging"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ]
+}
